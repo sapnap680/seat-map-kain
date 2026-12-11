@@ -182,7 +182,7 @@ function App() {
             {swapActive && (
               <div className="ml-auto flex flex-col items-end gap-0.5">
                 <GenderViewToggle value={genderView} onChange={setGenderView} />
-                <p className="text-right text-sm font-bold text-slate-900">
+                <p className="text-right text-sm font-bold text-slate-900 underline decoration-2 underline-offset-4">
                   コートサイド・エンド・スペシャルシートは男女で入れ替え
                 </p>
               </div>
