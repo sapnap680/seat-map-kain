@@ -9,23 +9,26 @@ import { useAuth } from './hooks/useAuth'
 import { useEvents, useSeatMap } from './hooks/useEventData'
 import { eventHasGenderSwap, eventTabLabel } from './lib/allocation'
 import { otaBlockForSeatOrDefault } from './lib/otaBlockMap'
-import {
-  eventHasOtaSeatView,
-  OTA_SEAT_VIEW_PATH,
-} from './lib/otaSeatView'
+import { eventHasOtaSeatView } from './lib/otaSeatView'
 import { appendDaySale } from './lib/daySaleLog'
 import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
 import type { GenderView, SeatWithState } from './types'
 
+const HIDDEN_EVENT_SLUGS = new Set(['2025-12-11'])
+
 function App() {
   const { events, loading: eventsLoading } = useEvents()
+  const visibleEvents = useMemo(
+    () => events.filter((ev) => !HIDDEN_EVENT_SLUGS.has(ev.slug)),
+    [events],
+  )
   const [activeSlug, setActiveSlug] = useState<string | null>(null)
   const activeEvent = useMemo(() => {
-    if (!events.length) return null
-    const slug = activeSlug ?? events[0].slug
-    return events.find((e) => e.slug === slug) ?? events[0]
-  }, [events, activeSlug])
+    if (!visibleEvents.length) return null
+    const slug = activeSlug ?? visibleEvents[0].slug
+    return visibleEvents.find((e) => e.slug === slug) ?? visibleEvents[0]
+  }, [visibleEvents, activeSlug])
 
   const { isStaff, loading: authLoading } = useAuth()
   const [genderView, setGenderView] = useState<GenderView>('women')
@@ -56,31 +59,6 @@ function App() {
   const [otaViewBlock, setOtaViewBlock] = useState<string | null>(null)
 
   const showOtaSeatView = eventHasOtaSeatView(activeEvent)
-
-  useEffect(() => {
-    // #region agent log
-    fetch('http://127.0.0.1:7500/ingest/19379df4-9811-4df9-970f-970d9b07ac55', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Debug-Session-Id': '0c7e1f',
-      },
-      body: JSON.stringify({
-        sessionId: '0c7e1f',
-        hypothesisId: 'H-3d-visibility',
-        location: 'App.tsx:ota-seat-view',
-        message: '3D link gate evaluated',
-        data: {
-          showOtaSeatView,
-          activeSlug: activeEvent?.slug ?? null,
-          isStaff,
-          eventCount: events.length,
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {})
-    // #endregion
-  }, [showOtaSeatView, activeEvent?.slug, isStaff, events.length])
 
   const stats = useMemo(() => {
     let available = 0
@@ -173,15 +151,10 @@ function App() {
     <div className="flex flex-col bg-slate-100">
       <header className="border-b border-slate-200 bg-white shadow-sm">
         <div className="mx-auto max-w-6xl px-3 py-2.5">
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <h1 className="max-w-xl text-[11px] font-semibold leading-snug text-slate-800 sm:text-xs">
-              第78回全日本大学バスケットボール選手権大会
-              <span className="font-normal text-slate-500"> 会場席状況</span>
-            </h1>
-            <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
-              <span className="text-emerald-700">編集中</span>
-            </div>
-          </div>
+          <h1 className="max-w-xl text-[11px] font-semibold leading-snug text-slate-800 sm:text-xs">
+            第78回全日本大学バスケットボール選手権大会
+            <span className="font-normal text-slate-500"> 会場席状況</span>
+          </h1>
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
             <div
@@ -189,7 +162,7 @@ function App() {
               role="tablist"
               aria-label="会場日"
             >
-              {events.map((ev) => (
+              {visibleEvents.map((ev) => (
                 <button
                   key={ev.id}
                   type="button"
@@ -206,18 +179,13 @@ function App() {
                 </button>
               ))}
             </div>
-            {showOtaSeatView && (
-              <a
-                href={OTA_SEAT_VIEW_PATH}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
-              >
-                3D席ビュー
-              </a>
-            )}
             {swapActive && (
-              <GenderViewToggle value={genderView} onChange={setGenderView} />
+              <div className="ml-auto flex flex-col items-end gap-0.5">
+                <GenderViewToggle value={genderView} onChange={setGenderView} />
+                <p className="text-[11px] font-medium text-slate-500">
+                  1階は終日。男女はコートサイド・エンド・スペシャル
+                </p>
+              </div>
             )}
           </div>
 
@@ -313,7 +281,7 @@ function App() {
       <StaffDaySalesModal
         open={daySalesOpen}
         onClose={() => setDaySalesOpen(false)}
-        events={events}
+        events={visibleEvents}
         activeSlug={activeEvent?.slug ?? ''}
         seats={seatsWithState}
         dayRecords={daySaleRecords}

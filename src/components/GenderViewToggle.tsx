@@ -6,21 +6,34 @@ type Props = {
   onChange: (v: GenderView) => void
 }
 
+const BUTTON_CLASS: Record<GenderView, string> = {
+  women: 'bg-rose-600 text-white shadow-sm',
+  men: 'bg-blue-700 text-white shadow-sm',
+}
+
 export function GenderViewToggle({ value, onChange }: Props) {
   return (
-    <label className="inline-flex items-center text-xs">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as GenderView)}
-        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-        aria-label="男子女子の表示切替"
-      >
-        {(['women', 'men'] as const).map((g) => (
-          <option key={g} value={g}>
+    <div
+      className="inline-flex rounded-xl bg-slate-100 p-1"
+      role="group"
+      aria-label="男子女子の表示切替"
+    >
+      {(['women', 'men'] as const).map((g) => {
+        const selected = value === g
+        return (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(g)}
+            className={`min-w-20 rounded-lg px-5 py-2.5 text-lg font-black tracking-wide ${
+              selected ? BUTTON_CLASS[g] : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
             {GENDER_VIEW_LABELS[g]}
-          </option>
-        ))}
-      </select>
-    </label>
+          </button>
+        )
+      })}
+    </div>
   )
 }
