@@ -15,7 +15,7 @@ import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
 import type { GenderView, SeatWithState } from './types'
 
-const HIDDEN_EVENT_SLUGS = new Set(['2025-12-11'])
+const HIDDEN_EVENT_SLUGS = new Set(['2025-12-11', '2025-12-12'])
 
 function App() {
   const { events, loading: eventsLoading } = useEvents()
