@@ -9,7 +9,7 @@ import {
   summarizePresoldSeats,
   type SalesSummary,
 } from '../lib/salesSummary'
-import type { SeatWithState, VenueEvent } from '../types'
+import type { Seat, SeatState, VenueEvent } from '../types'
 import { ModalCloseButton } from './ModalCloseButton'
 
 type Props = {
@@ -17,7 +17,8 @@ type Props = {
   onClose: () => void
   events: VenueEvent[]
   activeSlug: string
-  seats: SeatWithState[]
+  seats: Seat[]
+  states: Record<string, SeatState>
   dayRecords: DaySaleRecord[]
 }
 
@@ -86,11 +87,12 @@ export function StaffDaySalesModal({
   events,
   activeSlug,
   seats,
+  states,
   dayRecords,
 }: Props) {
   const presoldSeats = useMemo(
-    () => presoldSeatsForEvent(seats),
-    [seats],
+    () => presoldSeatsForEvent(seats, states, activeSlug),
+    [seats, states, activeSlug],
   )
 
   const daySummary = useMemo(

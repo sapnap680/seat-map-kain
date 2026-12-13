@@ -41,7 +41,9 @@ function App() {
   }, [activeEvent?.slug])
 
   const {
+    seats,
     seatsWithState,
+    states,
     loading: seatsLoading,
     upsertSeatState,
     clearSeatState,
@@ -283,7 +285,8 @@ function App() {
         onClose={() => setDaySalesOpen(false)}
         events={visibleEvents}
         activeSlug={activeEvent?.slug ?? ''}
-        seats={seatsWithState}
+        seats={seats}
+        states={states}
         dayRecords={daySaleRecords}
       />
     </div>
