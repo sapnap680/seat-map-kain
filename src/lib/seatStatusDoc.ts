@@ -176,8 +176,13 @@ export async function writeSoldEntry(
   })
 }
 
-/** その会場の販売済を全部消す。席は案内可に戻る。 */
-export async function clearAllSold(slug: string): Promise<void> {
+export type SoldClearScope = 'all' | 'presold' | 'daysold'
+
+/** その会場の販売済を消す。scope で前売りだけ・当日券だけ・全部を選べる。 */
+export async function clearSold(
+  slug: string,
+  scope: SoldClearScope,
+): Promise<void> {
   if (!db) throw new Error('Firestore が未設定です')
   const ref = statusDoc(slug)
   await runTransaction(db, async (tx) => {
@@ -186,7 +191,23 @@ export async function clearAllSold(slug: string): Promise<void> {
       tx.set(ref, { sold: {} })
       return
     }
-    tx.update(ref, { sold: {} })
+    if (scope === 'all') {
+      tx.update(ref, { sold: {} })
+      return
+    }
+    const raw = snap.data()?.sold
+    const next: Record<string, unknown> = {}
+    if (raw && typeof raw === 'object') {
+      for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        const status =
+          value && typeof value === 'object'
+            ? (value as { status?: unknown }).status
+            : undefined
+        if (status === scope) continue
+        next[key] = value
+      }
+    }
+    tx.update(ref, { sold: next })
   })
 }
 

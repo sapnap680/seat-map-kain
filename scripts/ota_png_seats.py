@@ -177,7 +177,7 @@ def _emit(block: str, row: int, num: int, seat: dict, spec: dict) -> dict:
         zone = "floor2"
         sellable = False
         cat = "チーム券席（非販売・灰色）"
-    label = f"{block}{row}列{num}番"
+    label = f"{block}{row + 3}列{num}番"
     box = seat
     return {
         "id": str(

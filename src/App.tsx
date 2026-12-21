@@ -10,7 +10,7 @@ import { useEvents, useSeatMap } from './hooks/useEventData'
 import { eventHasGenderSwap, eventTabLabel } from './lib/allocation'
 import { otaBlockForSeatOrDefault } from './lib/otaBlockMap'
 import { eventHasOtaSeatView } from './lib/otaSeatView'
-import { clearAllSold } from './lib/seatStatusDoc'
+import { clearSold, type SoldClearScope } from './lib/seatStatusDoc'
 import { appendDaySale } from './lib/daySaleLog'
 import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
@@ -99,11 +99,11 @@ function App() {
     setOtaStaffChoiceSeat(null)
   }
 
-  const handleResetAll = async () => {
+  const handleResetSold = async (scope: SoldClearScope) => {
     if (!activeEvent || resetAllBusy) return
     setResetAllBusy(true)
     try {
-      await clearAllSold(activeEvent.slug)
+      await clearSold(activeEvent.slug, scope)
       setResetConfirmOpen(false)
     } catch (error) {
       alert(
@@ -235,9 +235,9 @@ function App() {
                 type="button"
                 onClick={() => setResetConfirmOpen(true)}
                 disabled={resetAllBusy || !activeEvent}
-                className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="rounded-md bg-red-600 px-2 py-0.5 font-medium text-white hover:bg-red-700 disabled:opacity-40"
               >
-                {resetAllBusy ? 'リセット中…' : '全部リセット'}
+                {resetAllBusy ? 'リセット中…' : 'リセット'}
               </button>
             </div>
           </div>
@@ -316,28 +316,43 @@ function App() {
             className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
           >
             <h2 id="reset-all-title" className="text-lg font-bold text-slate-900">
-              全部リセットしますか？
+              リセットしますか？
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
-              {eventTabLabel(activeEvent)}
-              の前売りと当日券を全部消して、案内可に戻します。この操作は取り消せません。
+              この操作は取り消せません
             </p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void handleResetSold('presold')}
+                disabled={resetAllBusy}
+                className="rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+              >
+                {resetAllBusy ? 'リセット中…' : '前売りだけ消す'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetSold('daysold')}
+                disabled={resetAllBusy}
+                className="rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+              >
+                {resetAllBusy ? 'リセット中…' : '当日だけ消す'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetSold('all')}
+                disabled={resetAllBusy}
+                className="rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+              >
+                {resetAllBusy ? 'リセット中…' : '前売りと当日を消す'}
+              </button>
               <button
                 type="button"
                 onClick={() => setResetConfirmOpen(false)}
                 disabled={resetAllBusy}
-                className="flex-1 rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700"
+                className="rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700"
               >
                 やめる
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleResetAll()}
-                disabled={resetAllBusy}
-                className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
-              >
-                {resetAllBusy ? 'リセット中…' : 'リセットする'}
               </button>
             </div>
           </div>

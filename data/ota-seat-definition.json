@@ -3,6 +3,7 @@
   "eventMonthDaySlugs": ["2025-12-12", "2025-12-13"],
   "comment": "slug はファイル名由来のキー。大会は 2026年12月。",
   "rows": 7,
+  "rowNumberStart": 4,
   "blocks": {
     "I": { "width": 3, "category": "1階指定席", "zone": "floor1", "sellable": true },
     "H": { "width": 17, "category": "1階指定席", "zone": "floor1", "sellable": true },

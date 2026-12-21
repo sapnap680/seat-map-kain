@@ -699,13 +699,13 @@ function benchHint(s){
 function showSeat(s){
   const isStand=s.row>0;
   state.seat=s; state.mode='seat'; state.yaw=0; state.pitch=0; paint();
-  rowOut.textContent=isStand?`（${s.row}列目）`:''; posOut.textContent=`${s.num}番`;
+  rowOut.textContent=isStand?`（${s.row+3}列目）`:''; posOut.textContent=`${s.num}番`;
   document.getElementById('rowBox').style.display=isStand?'':'none';
   rowBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(isStand&&i+1===s.row)));
   { const L=rowList(s), i=L.indexOf(s); document.getElementById('prev').disabled=i<=0; document.getElementById('next').disabled=i>=L.length-1; }
   card.innerHTML='';
   const catName=String(s.cat||'').replaceAll('コートサイドA','コートサイド1列目').replaceAll('コートサイドB','コートサイド2列目');
-  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${s.row}列 ${s.num}番`:`${catName}　${s.num}番`;
+  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${s.row+3}列 ${s.num}番`:`${catName}　${s.num}番`;
   card.append(b);
   const yen=ticketYen(s);
   if(yen!=null){
@@ -721,7 +721,7 @@ function showSeat(s){
 }
 // 列ボタン・左右の席ボタン
 const rowsEl=document.getElementById('rows'), rowBtns=[];
-for(let r=1;r<=7;r++){ const b=document.createElement('button'); b.textContent=r; b.setAttribute('aria-label',r+'列目'); b.setAttribute('aria-pressed','false');
+for(let r=1;r<=7;r++){ const b=document.createElement('button'); b.textContent=r+3; b.setAttribute('aria-label',(r+3)+'列目'); b.setAttribute('aria-pressed','false');
   b.onclick=()=>{ rowEl.value=r; pick(); }; rowsEl.appendChild(b); rowBtns.push(b); }
 function step(d){ if(!state.seat) return; const L=rowList(state.seat); const i=Math.max(0,Math.min(L.length-1,L.indexOf(state.seat)+d)); chooseSeat(L[i]); }
 document.getElementById('prev').onclick=()=>step(-1);

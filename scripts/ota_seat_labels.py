@@ -111,7 +111,7 @@ def label_stand_rows(
             for s, i in items:
                 num = num_fn(i, n) if num_fn else i + 1
                 s["section"] = block
-                s["label"] = f"{block}{row_num}列{num}番"
+                s["label"] = f"{block}{row_num + 3}列{num}番"
                 s["category"] = cat
 
 

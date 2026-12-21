@@ -43,6 +43,7 @@ def expand_stand_slots(defn: dict, stand_key: str) -> list[dict]:
     """1席=1レコードの論理席（位置なし）"""
     stand = defn["stands"][stand_key]
     rows = defn["rows"]
+    row_start = int(defn.get("rowNumberStart", 1))
     out: list[dict] = []
     for block in stand["blocks"]:
         spec = block_spec(defn, block)
@@ -66,7 +67,7 @@ def expand_stand_slots(defn: dict, stand_key: str) -> list[dict]:
                         "section": block,
                         "row": row,
                         "num": num,
-                        "label": f"{block}{row}列{num}番",
+                        "label": f"{block}{row + row_start - 1}列{num}番",
                         "category": cat,
                         "zone": zone,
                         "sellable": sellable,
