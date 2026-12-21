@@ -56,6 +56,7 @@ function App() {
   const [daySoldBusy, setDaySoldBusy] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
   const [resetAllBusy, setResetAllBusy] = useState(false)
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [daySalesOpen, setDaySalesOpen] = useState(false)
   const { records: daySaleRecords, count: daySaleLogCount } = useDaySales(
     activeEvent?.slug,
@@ -100,17 +101,10 @@ function App() {
 
   const handleResetAll = async () => {
     if (!activeEvent || resetAllBusy) return
-    const name = eventTabLabel(activeEvent)
-    if (
-      !confirm(
-        `${name}の前売りと当日券を全部消して、案内可に戻します。よろしいですか？`,
-      )
-    ) {
-      return
-    }
     setResetAllBusy(true)
     try {
       await clearAllSold(activeEvent.slug)
+      setResetConfirmOpen(false)
     } catch (error) {
       alert(
         'リセットに失敗しました: ' +
@@ -239,7 +233,7 @@ function App() {
               </button>
               <button
                 type="button"
-                onClick={() => void handleResetAll()}
+                onClick={() => setResetConfirmOpen(true)}
                 disabled={resetAllBusy || !activeEvent}
                 className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
               >
@@ -312,6 +306,43 @@ function App() {
         block={otaViewBlock}
         onClose={() => setOtaViewBlock(null)}
       />
+
+      {resetConfirmOpen && activeEvent && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reset-all-title"
+            className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+          >
+            <h2 id="reset-all-title" className="text-lg font-bold text-slate-900">
+              全部リセットしますか？
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+              {eventTabLabel(activeEvent)}
+              の前売りと当日券を全部消して、案内可に戻します。この操作は取り消せません。
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                disabled={resetAllBusy}
+                className="flex-1 rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700"
+              >
+                やめる
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetAll()}
+                disabled={resetAllBusy}
+                className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+              >
+                {resetAllBusy ? 'リセット中…' : 'リセットする'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StaffDaySalesModal
         open={daySalesOpen}
