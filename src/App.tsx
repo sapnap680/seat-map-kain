@@ -15,7 +15,7 @@ import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
 import type { GenderView, SeatWithState } from './types'
 
-const HIDDEN_EVENT_SLUGS = new Set(['2025-12-11', '2025-12-12'])
+const HIDDEN_EVENT_SLUGS = new Set(['2025-12-12'])
 
 function App() {
   const { events, loading: eventsLoading } = useEvents()
@@ -162,7 +162,7 @@ function App() {
             <div
               className="inline-flex rounded-lg bg-slate-100 p-0.5"
               role="tablist"
-              aria-label="会場日"
+              aria-label="会場"
             >
               {visibleEvents.map((ev) => (
                 <button
@@ -171,7 +171,7 @@ function App() {
                   role="tab"
                   aria-selected={activeEvent?.id === ev.id}
                   onClick={() => setActiveSlug(ev.slug)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium tabular-nums transition-colors ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                     activeEvent?.id === ev.id
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'

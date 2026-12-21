@@ -132,11 +132,11 @@ export function initialAllocationsForSeat(
   return ['all_day']
 }
 
-/** ヘッダーの日付タブなど（2025-12-11 → 12/11） */
+/** ヘッダーの会場タブ。日付ではなく会場名。 */
 export function eventTabLabel(
   event: Pick<VenueEvent, 'slug' | 'title'>,
 ): string {
-  const m = event.slug.match(/-(\d{2})-(\d{2})$/)
-  if (m) return `${m[1]}/${m[2]}`
+  if (event.slug === '2025-12-11') return '駒オリ'
+  if (event.slug === '2025-12-12' || event.slug === '2025-12-13') return '太田'
   return event.title.replace(/\s*試合\s*/g, ' ').trim()
 }
