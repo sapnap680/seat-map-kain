@@ -176,6 +176,20 @@ export async function writeSoldEntry(
   })
 }
 
+/** その会場の販売済を全部消す。席は案内可に戻る。 */
+export async function clearAllSold(slug: string): Promise<void> {
+  if (!db) throw new Error('Firestore が未設定です')
+  const ref = statusDoc(slug)
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref)
+    if (!snap.exists()) {
+      tx.set(ref, { sold: {} })
+      return
+    }
+    tx.update(ref, { sold: {} })
+  })
+}
+
 export async function clearSoldEntry(slug: string, key: string): Promise<void> {
   assertKey(key)
   if (!db) throw new Error('Firestore が未設定です')

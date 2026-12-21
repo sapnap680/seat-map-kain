@@ -10,6 +10,7 @@ import { useEvents, useSeatMap } from './hooks/useEventData'
 import { eventHasGenderSwap, eventTabLabel } from './lib/allocation'
 import { otaBlockForSeatOrDefault } from './lib/otaBlockMap'
 import { eventHasOtaSeatView } from './lib/otaSeatView'
+import { clearAllSold } from './lib/seatStatusDoc'
 import { appendDaySale } from './lib/daySaleLog'
 import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
@@ -54,6 +55,7 @@ function App() {
     useState<SeatWithState | null>(null)
   const [daySoldBusy, setDaySoldBusy] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
+  const [resetAllBusy, setResetAllBusy] = useState(false)
   const [daySalesOpen, setDaySalesOpen] = useState(false)
   const { records: daySaleRecords, count: daySaleLogCount } = useDaySales(
     activeEvent?.slug,
@@ -94,6 +96,29 @@ function App() {
     await handleSaveSeat(seat.id, seat.effectiveAllocation, 'daysold', null)
     setDaySoldBusy(false)
     setOtaStaffChoiceSeat(null)
+  }
+
+  const handleResetAll = async () => {
+    if (!activeEvent || resetAllBusy) return
+    const name = eventTabLabel(activeEvent)
+    if (
+      !confirm(
+        `${name}の前売りと当日券を全部消して、案内可に戻します。よろしいですか？`,
+      )
+    ) {
+      return
+    }
+    setResetAllBusy(true)
+    try {
+      await clearAllSold(activeEvent.slug)
+    } catch (error) {
+      alert(
+        'リセットに失敗しました: ' +
+          (error instanceof Error ? error.message : String(error)),
+      )
+    } finally {
+      setResetAllBusy(false)
+    }
   }
 
   const handleResetAvailable = async (
@@ -211,6 +236,14 @@ function App() {
                 className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
               >
                 集計 {daySaleLogCount}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetAll()}
+                disabled={resetAllBusy || !activeEvent}
+                className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                {resetAllBusy ? 'リセット中…' : '全部リセット'}
               </button>
             </div>
           </div>
