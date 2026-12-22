@@ -34,7 +34,7 @@ export const DEMO_EVENTS: VenueEvent[] = [
     title: '代々木',
     pdf_path: '/pdfs/yoyogi.pdf',
     background_path: '/backgrounds/yoyogi.png',
-    map_width: 3000,
-    map_height: 3300,
+    map_width: 4271,
+    map_height: 4368,
   },
 ]
