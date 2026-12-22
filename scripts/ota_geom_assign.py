@@ -320,7 +320,7 @@ def assign_all_geometry(geom: list[dict], logical: list[dict]) -> dict[tuple, di
             lambda g: (round(_cy(g), 5), round(_cx(g), 5)),
         ),
         "team": (
-            [("O", 3), ("P", 17), ("Q", 17), ("R", 17), ("S", 3)],
+            [("O", 13), ("P", 17), ("Q", 17), ("R", 17), ("S", 13)],
             "y",
             "x",
             lambda g: (round(_cy(g), 5), round(_cx(g), 5)),

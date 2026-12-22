@@ -48,9 +48,7 @@ def expand_stand_slots(defn: dict, stand_key: str) -> list[dict]:
     for block in stand["blocks"]:
         spec = block_spec(defn, block)
         width = spec["width"]
-        block_rows = int(spec.get("rows", rows))
-        block_row_start = int(spec.get("rowNumberStart", row_start))
-        for row in range(1, block_rows + 1):
+        for row in range(1, rows + 1):
             for i in range(width):
                 num = seat_num_for_block(block, spec, i, width)
                 if block == "Q" and num in q_skip_seat_nums(defn):
@@ -69,7 +67,7 @@ def expand_stand_slots(defn: dict, stand_key: str) -> list[dict]:
                         "section": block,
                         "row": row,
                         "num": num,
-                        "label": f"{block}{row + block_row_start - 1}列{num}番",
+                        "label": f"{block}{row + row_start - 1}列{num}番",
                         "category": cat,
                         "zone": zone,
                         "sellable": sellable,

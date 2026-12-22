@@ -428,9 +428,9 @@ function stand1F(side,blocks,cat,color,numbering,skip,gaps){
   blocks.forEach(([name,n],bi)=>{
     const u0=t;
     R.forEach((r,ri)=>{ for(let i=0;i<n;i++){
-      if(skip&&skip(name,i,n,ri)) continue;
+      if(skip&&skip(name,i,n)) continue;
       const [x,z,face]=place(side,r.d,t+SW/2+i*SW);
-      seats.push({p:new THREE.Vector3(x,r.y,z),face,block:name,cat,row:ri+1,num:numbering(name,i,n),color,selectable:cat!=='チーム券席'});
+      seats.push({p:new THREE.Vector3(x,r.y,z),face,block:name,cat,row:ri+1,num:numbering(i,n),color,selectable:cat!=='チーム券席'});
     }});
     t+=n*SW;
     blockRanges.push({name,u0,u1:t});
@@ -441,11 +441,11 @@ function stand1F(side,blocks,cat,color,numbering,skip,gaps){
 }
 const qGap=[-2.03,2.03];
 const S1={
-  L:stand1F('L',[['I',3],['H',17],['G',17],['F',17],['E',3]],'1階指定席',COL.pink,(name,i,n)=>i+1),
-  T:stand1F('T',[['K',12],['L',17],['M',12]],'1階指定席（ゴール裏）',COL.goal,(name,i,n)=>n-i),
-  B:stand1F('B',[['C',12],['B',17],['A',12]],'1階指定席（ゴール裏）',COL.goal,(name,i,n)=>i+1),
-  // Qの5〜13番の位置は通路（席なし）。チーム券の両端 O/S はコート側4列・1〜3番
-  R:stand1F('R',[['O',3],['P',17],['Q',17],['R',17],['S',3]],'チーム券席',COL.team,(name,i,n)=>(name==='O'||name==='S')?n-i:i+1,(name,i,n,ri)=>(name==='Q'&&i>=4&&i<13)||((name==='O'||name==='S')&&ri>=4),[[qGap[0],qGap[1]]]),
+  L:stand1F('L',[['I',3],['H',17],['G',17],['F',17],['E',3]],'1階指定席',COL.pink,(i,n)=>i+1),
+  T:stand1F('T',[['K',12],['L',17],['M',12]],'1階指定席（ゴール裏）',COL.goal,(i,n)=>n-i),
+  B:stand1F('B',[['C',12],['B',17],['A',12]],'1階指定席（ゴール裏）',COL.goal,(i,n)=>i+1),
+  // Qの5〜13番の位置は通路（席なし）
+  R:stand1F('R',[['O',13],['P',17],['Q',17],['R',17],['S',13]],'チーム券席',COL.team,(i,n)=>i+1,(name,i)=>name==='Q'&&i>=4&&i<13,[[qGap[0],qGap[1]]]),
 };
 ['L','T','B','R'].forEach(side=>{
   const m=S1[side]; if(!m) return;
@@ -696,17 +696,16 @@ function benchHint(s){
   if(s.p.x<=-SL+0.5) return 'ベンチ反対側（向かい '+label+'）';
   return null;
 }
-function rowLabel(s){ return (s.block==='O'||s.block==='S')?s.row:s.row+3; }
 function showSeat(s){
   const isStand=s.row>0;
   state.seat=s; state.mode='seat'; state.yaw=0; state.pitch=0; paint();
-  rowOut.textContent=isStand?`（${rowLabel(s)}列目）`:''; posOut.textContent=`${s.num}番`;
+  rowOut.textContent=isStand?`（${s.row+3}列目）`:''; posOut.textContent=`${s.num}番`;
   document.getElementById('rowBox').style.display=isStand?'':'none';
   rowBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(isStand&&i+1===s.row)));
   { const L=rowList(s), i=L.indexOf(s); document.getElementById('prev').disabled=i<=0; document.getElementById('next').disabled=i>=L.length-1; }
   card.innerHTML='';
   const catName=String(s.cat||'').replaceAll('コートサイドA','コートサイド1列目').replaceAll('コートサイドB','コートサイド2列目');
-  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${rowLabel(s)}列 ${s.num}番`:`${catName}　${s.num}番`;
+  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${s.row+3}列 ${s.num}番`:`${catName}　${s.num}番`;
   card.append(b);
   const yen=ticketYen(s);
   if(yen!=null){

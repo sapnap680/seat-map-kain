@@ -250,7 +250,7 @@ def label_ota_team_right(seats: list[SeatDict]) -> None:
     cat = "チーム券席"
     label_stand_rows(
         seats,
-        [("O", 3), ("P", 17), ("Q", 17), ("R", 17), ("S", 3)],
+        [("O", 13), ("P", 17), ("Q", 17), ("R", 17), ("S", 13)],
         row_axis="y",
         row_tol=0.004,
         along_axis="x",
