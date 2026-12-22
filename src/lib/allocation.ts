@@ -138,5 +138,6 @@ export function eventTabLabel(
 ): string {
   if (event.slug === '2025-12-11') return '駒オリ'
   if (event.slug === '2025-12-12' || event.slug === '2025-12-13') return '太田'
+  if (event.slug === 'yoyogi') return '代々木'
   return event.title.replace(/\s*試合\s*/g, ' ').trim()
 }

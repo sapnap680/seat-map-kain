@@ -2,9 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /seatStatus/{slug} {
-      allow read: if slug in ['2025-12-11', '2025-12-12', '2025-12-13'];
+      allow read: if slug in ['2025-12-11', '2025-12-12', '2025-12-13', 'yoyogi'];
       allow create, update: if request.auth != null
-        && slug in ['2025-12-11', '2025-12-12', '2025-12-13']
+        && slug in ['2025-12-11', '2025-12-12', '2025-12-13', 'yoyogi']
         && request.resource.data.keys().hasOnly(['sold']);
       allow delete: if false;
     }

@@ -28,4 +28,13 @@ export const DEMO_EVENTS: VenueEvent[] = [
     map_width: 1583,
     map_height: 1199,
   },
+  {
+    id: 'evt-yoyogi',
+    slug: 'yoyogi',
+    title: '代々木',
+    pdf_path: '/pdfs/yoyogi.pdf',
+    background_path: '/backgrounds/yoyogi.png',
+    map_width: 3000,
+    map_height: 3300,
+  },
 ]
