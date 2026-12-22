@@ -444,8 +444,8 @@ const S1={
   L:stand1F('L',[['I',3],['H',17],['G',17],['F',17],['E',3]],'1階指定席',COL.pink,(name,i,n)=>i+1),
   T:stand1F('T',[['K',12],['L',17],['M',12]],'1階指定席（ゴール裏）',COL.goal,(name,i,n)=>n-i),
   B:stand1F('B',[['C',12],['B',17],['A',12]],'1階指定席（ゴール裏）',COL.goal,(name,i,n)=>i+1),
-  // Qの5〜13番の位置は通路（席なし）。チーム券の両端 O/S はコート側4列・1〜3番
-  R:stand1F('R',[['O',3],['P',17],['Q',17],['R',17],['S',3]],'チーム券席',COL.team,(name,i,n)=>(name==='O'||name==='S')?n-i:i+1,(name,i,n,ri)=>(name==='Q'&&i>=4&&i<13)||((name==='O'||name==='S')&&ri>=4),[[qGap[0],qGap[1]]]),
+  // Qの5〜13番の位置は通路（席なし）。チーム券の両端 O/S は7列・1〜3番
+  R:stand1F('R',[['O',3],['P',17],['Q',17],['R',17],['S',3]],'チーム券席',COL.team,(name,i,n)=>(name==='O'||name==='S')?n-i:i+1,(name,i,n,ri)=>(name==='Q'&&i>=4&&i<13),[[qGap[0],qGap[1]]]),
 };
 ['L','T','B','R'].forEach(side=>{
   const m=S1[side]; if(!m) return;
@@ -699,13 +699,13 @@ function benchHint(s){
 function showSeat(s){
   const isStand=s.row>0;
   state.seat=s; state.mode='seat'; state.yaw=0; state.pitch=0; paint();
-  rowOut.textContent=isStand?`（${(s.block==='O'||s.block==='S')?s.row:s.row+3}列目）`:''; posOut.textContent=`${s.num}番`;
+  rowOut.textContent=isStand?`（${s.row+3}列目）`:''; posOut.textContent=`${s.num}番`;
   document.getElementById('rowBox').style.display=isStand?'':'none';
   rowBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(isStand&&i+1===s.row)));
   { const L=rowList(s), i=L.indexOf(s); document.getElementById('prev').disabled=i<=0; document.getElementById('next').disabled=i>=L.length-1; }
   card.innerHTML='';
   const catName=String(s.cat||'').replaceAll('コートサイドA','コートサイド1列目').replaceAll('コートサイドB','コートサイド2列目');
-  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${(s.block==='O'||s.block==='S')?s.row:s.row+3}列 ${s.num}番`:`${catName}　${s.num}番`;
+  const b=document.createElement('b'); b.textContent=isStand?`${catName}　${s.block}ブロック ${s.row+3}列 ${s.num}番`:`${catName}　${s.num}番`;
   card.append(b);
   const yen=ticketYen(s);
   if(yen!=null){

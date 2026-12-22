@@ -306,8 +306,6 @@ def _label_team(seats: list[dict], specs: dict) -> list[dict]:
             name = _team_block(s["cx"])
             rec = _emit(name, ri, num, s, specs[name])
             if rec:
-                if name in ("O", "S"):
-                    rec["label"] = f"{name}{ri}列{num}番"
                 out.append(rec)
     return out
 

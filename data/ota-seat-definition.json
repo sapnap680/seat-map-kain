@@ -48,7 +48,7 @@
       "zone": "floor1",
       "sellable": true
     },
-    "O": { "width": 3, "rows": 4, "rowNumberStart": 1, "numbering": "desc", "category": "チーム券席", "zone": "team_ticket", "sellable": false },
+    "O": { "width": 3, "numbering": "desc", "category": "チーム券席", "zone": "team_ticket", "sellable": false },
     "P": { "width": 17, "category": "チーム券席", "zone": "team_ticket", "sellable": false },
     "Q": {
       "width": 17,
@@ -59,7 +59,7 @@
       "comment": "5–13番は通路（席なし）。1–4・14–17は灰色非販売"
     },
     "R": { "width": 17, "category": "チーム券席", "zone": "team_ticket", "sellable": false },
-    "S": { "width": 3, "rows": 4, "rowNumberStart": 1, "numbering": "desc", "category": "チーム券席", "zone": "team_ticket", "sellable": false }
+    "S": { "width": 3, "numbering": "desc", "category": "チーム券席", "zone": "team_ticket", "sellable": false }
   },
   "stands": {
     "left": { "blocks": ["I", "H", "G", "F", "E"], "rowAxis": "y", "along": "y" },
