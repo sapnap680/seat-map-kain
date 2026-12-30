@@ -7,8 +7,8 @@ export const DEMO_EVENTS: VenueEvent[] = [
     title: '太田',
     pdf_path: '/pdfs/2025-12-13.pdf',
     background_path: '/backgrounds/2025-12-13.png',
-    map_width: 1583,
-    map_height: 1199,
+    map_width: 2683,
+    map_height: 2059,
   },
   {
     id: 'evt-12-11',
@@ -25,8 +25,8 @@ export const DEMO_EVENTS: VenueEvent[] = [
     title: '太田',
     pdf_path: '/pdfs/2025-12-12.pdf',
     background_path: '/backgrounds/2025-12-12.png',
-    map_width: 1583,
-    map_height: 1199,
+    map_width: 2683,
+    map_height: 2059,
   },
   {
     id: 'evt-yoyogi',

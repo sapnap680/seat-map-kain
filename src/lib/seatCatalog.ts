@@ -53,6 +53,7 @@ export function catalogSeatsForEvent(
 }
 
 const LAYOUT_KEY = 'seat-map-layout-overrides'
+const OTA_EVENT_IDS = new Set(['evt-12-13', 'evt-12-12'])
 
 type LayoutOverrides = Record<string, Pick<Seat, 'x' | 'y' | 'w' | 'h'>>
 
@@ -78,10 +79,14 @@ export function saveLayoutOverride(
 
 export function mergeLayoutOverrides(seats: Seat[]): Seat[] {
   const overrides = loadLayoutOverrides()
-  return seats.map((s) => ({
-    ...s,
-    ...(overrides[s.id] ?? {}),
-  }))
+  return seats.map((s) => {
+    // 太田の図面を差し替えたあとは、以前保存した枠位置を使わない
+    if (OTA_EVENT_IDS.has(s.event_id)) return s
+    return {
+      ...s,
+      ...(overrides[s.id] ?? {}),
+    }
+  })
 }
 
 const MANUAL_KEY = 'seat-map-manual-seats'
