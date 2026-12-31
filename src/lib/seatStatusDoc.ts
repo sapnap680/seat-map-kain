@@ -211,6 +211,55 @@ export async function clearSold(
   })
 }
 
+export type PresoldImportEntry = {
+  key: string
+  label: string
+  category: string | null
+  zone: SeatZone
+}
+
+/** 前売りCSVの席をまとめて販売済にする。当日券・押さえはそのまま残す。 */
+export async function importPresoldEntries(
+  slug: string,
+  entries: PresoldImportEntry[],
+): Promise<{ imported: number; skipped: number }> {
+  if (!db) throw new Error('Firestore が未設定です')
+  if (entries.length === 0) return { imported: 0, skipped: 0 }
+  for (const entry of entries) assertKey(entry.key)
+  const ref = statusDoc(slug)
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref)
+    const raw = snap.exists() ? snap.data()?.sold : null
+    const sold: Record<string, unknown> =
+      raw && typeof raw === 'object' ? { ...(raw as Record<string, unknown>) } : {}
+    let imported = 0
+    let skipped = 0
+    for (const entry of entries) {
+      const current = sold[entry.key]
+      const status =
+        current && typeof current === 'object'
+          ? (current as { status?: unknown }).status
+          : undefined
+      if (status === 'presold' || status === 'daysold' || status === 'hold') {
+        skipped++
+        continue
+      }
+      sold[entry.key] = {
+        status: 'presold',
+        at: serverTimestamp(),
+        note: null,
+        label: entry.label,
+        category: entry.category,
+        zone: entry.zone,
+      }
+      imported++
+    }
+    if (!snap.exists()) tx.set(ref, { sold })
+    else tx.update(ref, { sold })
+    return { imported, skipped }
+  })
+}
+
 export async function clearSoldEntry(slug: string, key: string): Promise<void> {
   assertKey(key)
   if (!db) throw new Error('Firestore が未設定です')

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GenderViewToggle } from './components/GenderViewToggle'
+import { PresoldImportModal } from './components/PresoldImportModal'
+import { RemainingSeatsModal } from './components/RemainingSeatsModal'
 import { StaffDaySalesModal } from './components/StaffDaySalesModal'
 import { OtaStaffSeatChoiceModal } from './components/OtaStaffSeatChoiceModal'
 import { OtaSeatViewModal } from './components/OtaSeatViewModal'
@@ -10,7 +12,10 @@ import { useEvents, useSeatMap } from './hooks/useEventData'
 import { eventHasGenderSwap, eventTabLabel } from './lib/allocation'
 import { otaBlockForSeatOrDefault } from './lib/otaBlockMap'
 import { eventHasOtaSeatView } from './lib/otaSeatView'
-import { clearSold, type SoldClearScope } from './lib/seatStatusDoc'
+import { saveDemoState } from './lib/demoStates'
+import { isFirebaseConfigured } from './lib/firebase'
+import type { PresoldImportPreview } from './lib/presoldCsv'
+import { clearSold, importPresoldEntries, type SoldClearScope } from './lib/seatStatusDoc'
 import { appendDaySale } from './lib/daySaleLog'
 import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
@@ -58,6 +63,8 @@ function App() {
   const [resetAllBusy, setResetAllBusy] = useState(false)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [daySalesOpen, setDaySalesOpen] = useState(false)
+  const [remainingOpen, setRemainingOpen] = useState(false)
+  const [presoldImportOpen, setPresoldImportOpen] = useState(false)
   const { records: daySaleRecords, count: daySaleLogCount } = useDaySales(
     activeEvent?.slug,
   )
@@ -212,9 +219,13 @@ function App() {
 
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 tabular-nums">
+              <button
+                type="button"
+                onClick={() => setRemainingOpen(true)}
+                className="rounded-md bg-slate-100 px-2 py-0.5 tabular-nums hover:bg-slate-200"
+              >
                 案内可 {stats.available}
-              </span>
+              </button>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 tabular-nums">
                 当日券 {stats.daySold}
               </span>
@@ -230,6 +241,14 @@ function App() {
                 className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
               >
                 集計 {daySaleLogCount}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPresoldImportOpen(true)}
+                disabled={!activeEvent}
+                className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                CSV取込
               </button>
               <button
                 type="button"
@@ -358,6 +377,50 @@ function App() {
           </div>
         </div>
       )}
+
+      <RemainingSeatsModal
+        open={remainingOpen}
+        onClose={() => setRemainingOpen(false)}
+        eventSlug={activeEvent?.slug ?? ''}
+        eventTitle={activeEvent ? eventTabLabel(activeEvent) : ''}
+        genderView={genderView}
+        seats={seats}
+        seatsWithState={seatsWithState}
+        states={states}
+      />
+
+      <PresoldImportModal
+        open={presoldImportOpen}
+        onClose={() => setPresoldImportOpen(false)}
+        eventSlug={activeEvent?.slug ?? ''}
+        eventTitle={activeEvent ? eventTabLabel(activeEvent) : ''}
+        seats={seats}
+        states={states}
+        onImport={async (preview: PresoldImportPreview) => {
+          if (!activeEvent) return
+          if (!isFirebaseConfigured) {
+            for (const target of preview.targets) {
+              saveDemoState({
+                seat_id: target.seat.id,
+                allocation: target.allocation,
+                status: 'presold',
+                note: null,
+                updated_at: new Date().toISOString(),
+              })
+            }
+            return
+          }
+          await importPresoldEntries(
+            activeEvent.slug,
+            preview.targets.map((target) => ({
+              key: target.key,
+              label: target.seat.label,
+              category: target.seat.category ?? null,
+              zone: target.seat.zone,
+            })),
+          )
+        }}
+      />
 
       <StaffDaySalesModal
         open={daySalesOpen}
