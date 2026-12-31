@@ -45,8 +45,8 @@ export function useDaySales(eventSlug: string | undefined) {
     }
 
     setRecords(recordsFromSold(eventSlug, getCachedSold(eventSlug)))
-    return subscribeSeatStatus(eventSlug, (sold) => {
-      setRecords(recordsFromSold(eventSlug, sold))
+    return subscribeSeatStatus(eventSlug, (snapshot) => {
+      setRecords(recordsFromSold(eventSlug, snapshot.sold))
     })
   }, [eventSlug])
 

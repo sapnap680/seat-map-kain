@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { GenderViewToggle } from './components/GenderViewToggle'
+import { SegmentViewToggle } from './components/SegmentViewToggle'
 import { PresoldImportModal } from './components/PresoldImportModal'
 import { RemainingSeatsModal } from './components/RemainingSeatsModal'
 import { StaffDaySalesModal } from './components/StaffDaySalesModal'
@@ -9,17 +9,17 @@ import { SeatDetailModal } from './components/SeatDetailModal'
 import { SeatMap } from './components/SeatMap'
 import { useAuth } from './hooks/useAuth'
 import { useEvents, useSeatMap } from './hooks/useEventData'
-import { eventHasGenderSwap, eventTabLabel } from './lib/allocation'
+import { eventTabLabel, segmentId, segmentName } from './lib/allocation'
 import { otaBlockForSeatOrDefault } from './lib/otaBlockMap'
 import { eventHasOtaSeatView } from './lib/otaSeatView'
-import { saveDemoState } from './lib/demoStates'
+import { saveDemoSegments, saveDemoState } from './lib/demoStates'
 import { isFirebaseConfigured } from './lib/firebase'
 import type { PresoldImportPreview } from './lib/presoldCsv'
 import { clearSold, importPresoldEntries, type SoldClearScope } from './lib/seatStatusDoc'
 import { appendDaySale } from './lib/daySaleLog'
 import { useDaySales } from './hooks/useDaySales'
 import { isSeatSellable } from './lib/seatStatus'
-import type { GenderView, SeatWithState } from './types'
+import type { AllocationContext, SeatWithState } from './types'
 
 const HIDDEN_EVENT_SLUGS = new Set(['2025-12-12'])
 
@@ -37,23 +37,25 @@ function App() {
   }, [visibleEvents, activeSlug])
 
   const { isStaff, loading: authLoading } = useAuth()
-  const [genderView, setGenderView] = useState<GenderView>('women')
-  const swapActive = activeEvent
-    ? eventHasGenderSwap(activeEvent.slug)
-    : false
-
-  useEffect(() => {
-    setGenderView('women')
-  }, [activeEvent?.slug])
+  const [activeSegment, setActiveSegment] = useState<AllocationContext | null>(null)
 
   const {
     seats,
     seatsWithState,
     states,
+    segments,
     loading: seatsLoading,
     upsertSeatState,
     clearSeatState,
-  } = useSeatMap(activeEvent?.id ?? null, activeEvent?.slug ?? null, genderView)
+  } = useSeatMap(activeEvent?.id ?? null, activeEvent?.slug ?? null, activeSegment)
+
+  const segmentIds = useMemo(() => segments.map(segmentId), [segments])
+
+  useEffect(() => {
+    setActiveSegment(segmentIds[0] ?? null)
+  }, [activeEvent?.slug, segmentIds])
+
+  const activeSegmentName = activeSegment ? segmentName(segments, activeSegment) : null
 
   const [selectedSeat, setSelectedSeat] = useState<SeatWithState | null>(null)
   const [otaStaffChoiceSeat, setOtaStaffChoiceSeat] =
@@ -207,12 +209,13 @@ function App() {
                 </button>
               ))}
             </div>
-            {swapActive && (
+            {segments.length > 0 && (
               <div className="ml-auto flex flex-col items-end gap-0.5">
-                <GenderViewToggle value={genderView} onChange={setGenderView} />
-                <p className="text-right text-sm font-bold text-slate-900 underline decoration-2 underline-offset-4">
-                  コートサイド・エンド・スペシャルシートは男女で入れ替え
-                </p>
+                <SegmentViewToggle
+                  segments={segments}
+                  value={activeSegment}
+                  onChange={setActiveSegment}
+                />
               </div>
             )}
           </div>
@@ -309,7 +312,7 @@ function App() {
       <SeatDetailModal
         seat={selectedSeat}
         eventSlug={activeEvent?.slug ?? ''}
-        genderView={genderView}
+        segments={segments}
         onClose={() => setSelectedSeat(null)}
         isStaff={isStaff}
         onSave={handleSaveSeat}
@@ -363,7 +366,7 @@ function App() {
                 disabled={resetAllBusy}
                 className="rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white disabled:opacity-40"
               >
-                {resetAllBusy ? 'リセット中…' : '前売りと当日を消す'}
+                {resetAllBusy ? 'リセット中…' : '前売りと当日を消して入れ替えも戻す'}
               </button>
               <button
                 type="button"
@@ -381,9 +384,9 @@ function App() {
       <RemainingSeatsModal
         open={remainingOpen}
         onClose={() => setRemainingOpen(false)}
-        eventSlug={activeEvent?.slug ?? ''}
         eventTitle={activeEvent ? eventTabLabel(activeEvent) : ''}
-        genderView={genderView}
+        activeSegmentName={activeSegmentName}
+        segments={segments}
         seats={seats}
         seatsWithState={seatsWithState}
         states={states}
@@ -396,9 +399,13 @@ function App() {
         eventTitle={activeEvent ? eventTabLabel(activeEvent) : ''}
         seats={seats}
         states={states}
+        segments={segments}
         onImport={async (preview: PresoldImportPreview) => {
           if (!activeEvent) return
           if (!isFirebaseConfigured) {
+            if (preview.segmentsDefined) {
+              saveDemoSegments(activeEvent.slug, preview.segments)
+            }
             for (const target of preview.targets) {
               saveDemoState({
                 seat_id: target.seat.id,
@@ -418,6 +425,7 @@ function App() {
               category: target.seat.category ?? null,
               zone: target.seat.zone,
             })),
+            preview.segmentsDefined ? preview.segments : undefined,
           )
         }}
       />
@@ -429,6 +437,7 @@ function App() {
         activeSlug={activeEvent?.slug ?? ''}
         seats={seats}
         states={states}
+        segments={segments}
         dayRecords={daySaleRecords}
       />
     </div>

@@ -1,11 +1,7 @@
-import {
-  eventHasGenderSwap,
-  isSwappableZone,
-  stateStorageKey,
-} from './allocation'
+import { ALL_DAY, isSwappableSeat, segmentId, stateStorageKey } from './allocation'
 import { groupBySeatCategory, seatCategoryLabel } from './seatCategorySummary'
 import { isSeatSellable } from './seatStatus'
-import type { AllocationContext, GenderView, Seat, SeatState, SeatWithState } from '../types'
+import type { AllocationContext, Seat, SeatState, SeatWithState } from '../types'
 
 export type RemainingRow = {
   category: string
@@ -55,25 +51,12 @@ export function remainingForCurrentView(seats: SeatWithState[]): RemainingSummar
   )
 }
 
-export function remainingForAllocation(
-  eventSlug: string,
-  seats: Seat[],
-  states: Record<string, SeatState>,
-  allocation: AllocationContext,
-): RemainingSummary {
+/** 入れ替えなしの席だけ（終日在庫） */
+export function remainingAllDay(seats: Seat[], states: Record<string, SeatState>): RemainingSummary {
   const items: { category: string | null | undefined; available: boolean }[] = []
   for (const seat of seats) {
-    if (!isSeatSellable(seat)) continue
-    if (eventHasGenderSwap(eventSlug)) {
-      if (allocation === 'all_day') {
-        if (isSwappableZone(seat.zone)) continue
-      } else if (!isSwappableZone(seat.zone)) {
-        continue
-      }
-    } else if (allocation !== 'all_day') {
-      continue
-    }
-    const state = states[stateStorageKey(seat.id, allocation === 'all_day' ? 'all_day' : allocation)]
+    if (!isSeatSellable(seat) || isSwappableSeat(seat)) continue
+    const state = states[stateStorageKey(seat.id, ALL_DAY)]
     items.push({
       category: seat.category,
       available: !state || state.status === 'available',
@@ -82,6 +65,21 @@ export function remainingForAllocation(
   return summarize(items)
 }
 
-export function genderViewLabel(view: GenderView): string {
-  return view === 'women' ? '女子' : '男子'
+/** 入れ替え席だけを、指定した区分で数える */
+export function remainingForSegment(
+  seats: Seat[],
+  states: Record<string, SeatState>,
+  segment: string,
+): RemainingSummary {
+  const allocation: AllocationContext = segmentId(segment)
+  const items: { category: string | null | undefined; available: boolean }[] = []
+  for (const seat of seats) {
+    if (!isSeatSellable(seat) || !isSwappableSeat(seat)) continue
+    const state = states[stateStorageKey(seat.id, allocation)]
+    items.push({
+      category: seat.category,
+      available: !state || state.status === 'available',
+    })
+  }
+  return summarize(items)
 }

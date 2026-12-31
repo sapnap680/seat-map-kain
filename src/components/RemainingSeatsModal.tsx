@@ -1,19 +1,18 @@
-import { eventHasGenderSwap } from '../lib/allocation'
 import {
-  genderViewLabel,
-  remainingForAllocation,
+  remainingAllDay,
   remainingForCurrentView,
+  remainingForSegment,
   type RemainingSummary,
 } from '../lib/remainingSummary'
-import type { GenderView, Seat, SeatState, SeatWithState } from '../types'
+import type { Seat, SeatState, SeatWithState } from '../types'
 import { ModalCloseButton } from './ModalCloseButton'
 
 type Props = {
   open: boolean
   onClose: () => void
-  eventSlug: string
   eventTitle: string
-  genderView: GenderView
+  activeSegmentName: string | null
+  segments: string[]
   seats: Seat[]
   seatsWithState: SeatWithState[]
   states: Record<string, SeatState>
@@ -54,18 +53,16 @@ function RemainingTable({ summary }: { summary: RemainingSummary }) {
 export function RemainingSeatsModal({
   open,
   onClose,
-  eventSlug,
   eventTitle,
-  genderView,
+  activeSegmentName,
+  segments,
   seats,
   seatsWithState,
   states,
 }: Props) {
   if (!open) return null
   const current = remainingForCurrentView(seatsWithState)
-  const swap = eventHasGenderSwap(eventSlug)
-  const women = swap ? remainingForAllocation(eventSlug, seats, states, 'women') : null
-  const men = swap ? remainingForAllocation(eventSlug, seats, states, 'men') : null
+  const allDay = segments.length ? remainingAllDay(seats, states) : null
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center">
@@ -75,23 +72,35 @@ export function RemainingSeatsModal({
             <h2 className="text-lg font-bold text-slate-800">案内できる席</h2>
             <p className="mt-1 text-sm text-slate-600">
               {eventTitle}
-              {swap ? `・${genderViewLabel(genderView)}表示` : ''}
+              {activeSegmentName ? `・${activeSegmentName}表示` : ''}
             </p>
           </div>
           <ModalCloseButton onClose={onClose} />
         </div>
         <div className="space-y-5 overflow-auto p-5">
-          <p className="text-sm text-slate-700">
-            いま案内できる席は <span className="font-bold tabular-nums">{current.remaining}</span> 席です。
-          </p>
           <RemainingTable summary={current} />
-          {swap && women && men && (
+          {segments.length > 0 && (
             <div className="space-y-3 border-t border-slate-100 pt-4">
-              <h3 className="text-sm font-bold text-slate-800">男女で分かれる席</h3>
-              <p className="text-sm text-slate-600">女子の残り {women.remaining} 席</p>
-              <RemainingTable summary={women} />
-              <p className="text-sm text-slate-600">男子の残り {men.remaining} 席</p>
-              <RemainingTable summary={men} />
+              <h3 className="text-sm font-bold text-slate-800">入れ替えで分かれる席</h3>
+              {segments.map((segment) => {
+                const summary = remainingForSegment(seats, states, segment)
+                return (
+                  <div key={segment} className="space-y-2">
+                    <p className="text-sm text-slate-600">
+                      {segment}の残り {summary.remaining} 席
+                    </p>
+                    <RemainingTable summary={summary} />
+                  </div>
+                )
+              })}
+              {allDay && allDay.capacity > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm text-slate-600">
+                    入れ替えなしの残り {allDay.remaining} 席
+                  </p>
+                  <RemainingTable summary={allDay} />
+                </div>
+              )}
             </div>
           )}
         </div>

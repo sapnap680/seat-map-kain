@@ -1,9 +1,12 @@
 import {
-  eventHasGenderSwap,
-  initialAllocationsForSeat,
-  isSwappableZone,
+  ALL_DAY,
+  courtsidePublicName,
+  isSwappableSeat,
+  isValidSegmentName,
+  segmentId,
   stateStorageKey,
 } from './allocation'
+import { groupBySeatCategory, seatCategoryLabel } from './seatCategorySummary'
 import { isSeatSellable } from './seatStatus'
 import type { AllocationContext, Seat, SeatState } from '../types'
 
@@ -15,6 +18,10 @@ export type PresoldTarget = {
 
 export type PresoldImportPreview = {
   targets: PresoldTarget[]
+  /** CSVの「試合」欄から読み取った入れ替え区分。空なら入れ替えなし。 */
+  segments: string[]
+  /** 区分が1つも書かれていなければ、今の区分をそのまま残す。 */
+  segmentsDefined: boolean
   alreadyPresold: number
   blockedByDaySale: number
   skippedSecondFloor: number
@@ -30,7 +37,9 @@ type ParsedSeatRef = {
   row: number | null
   seatFrom: number | null
   seatTo: number | null
-  gender: AllocationContext | null
+  /** CSVの「試合」欄の文字。空なら全区分（入れ替えなしなら終日）。 */
+  split: string
+  side: '上' | '下' | null
   secondFloor: boolean
   source: string
 }
@@ -123,13 +132,12 @@ function detectDates(text: string): string[] {
   return [...found]
 }
 
-function genderFromText(text: string): AllocationContext | null {
-  const normalized = normalizeText(text)
-  if (normalized.includes('女子')) return 'women'
-  if (normalized.includes('男子')) return 'men'
-  if (normalized === '女' || normalized === 'women') return 'women'
-  if (normalized === '男' || normalized === 'men') return 'men'
-  return null
+/** 「終日」は入れ替えなしの意味なので区分にはしない。 */
+function splitFromText(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) return ''
+  if (normalizeText(trimmed) === '終日') return ''
+  return trimmed
 }
 
 function headerIndex(row: string[], names: string[]): number {
@@ -147,7 +155,7 @@ function expandRange(from: number, to: number): number[] {
 
 function parseRakutenRows(rows: string[][]): ParsedSeatRef[] {
   const out: ParsedSeatRef[] = []
-  let gender: AllocationContext | null = null
+  let split = ''
   let header: {
     product: number
     block: number
@@ -160,7 +168,8 @@ function parseRakutenRows(rows: string[][]): ParsedSeatRef[] {
   for (const row of rows) {
     const performance = row.find((cell) => normalizeText(cell).includes('公演名'))
     if (performance) {
-      gender = genderFromText(performance)
+      const normalized = normalizeText(performance)
+      split = normalized.includes('女子') ? '女子' : normalized.includes('男子') ? '男子' : ''
       continue
     }
     const productAt = headerIndex(row, ['商品明細名'])
@@ -196,7 +205,8 @@ function parseRakutenRows(rows: string[][]): ParsedSeatRef[] {
           row: rowNo,
           seatFrom: 1,
           seatTo: count,
-          gender,
+          split,
+          side: null,
           secondFloor: true,
           source: `${product} ${count}席`,
         })
@@ -209,7 +219,8 @@ function parseRakutenRows(rows: string[][]): ParsedSeatRef[] {
       row: rowNo,
       seatFrom,
       seatTo: seatTo ?? seatFrom,
-      gender,
+      split,
+      side: null,
       secondFloor,
       source: [product, block, rowNo ?? '', `${seatFrom}-${seatTo ?? seatFrom}`]
         .filter((part) => part !== '')
@@ -219,14 +230,19 @@ function parseRakutenRows(rows: string[][]): ParsedSeatRef[] {
   return out
 }
 
-function parseSimpleRows(rows: string[][]): ParsedSeatRef[] {
+function parseSimpleRows(
+  rows: string[][],
+  declared: string[] = [],
+): ParsedSeatRef[] {
   if (!rows.length) return []
   const header = rows[0].map(cellText)
   const labelAt = headerIndex(header, ['席', '座席', '席名', 'label', 'ラベル'])
   const blockAt = headerIndex(header, ['ブロック', 'block', 'section'])
   const rowAt = headerIndex(header, ['列', 'row'])
   const seatAt = headerIndex(header, ['番', '席番', '番号', 'seat'])
-  const genderAt = headerIndex(header, ['男女', '性別', '区分'])
+  const splitAt = headerIndex(header, ['試合', '区分', '入れ先', '男女', '性別'])
+  const sideAt = headerIndex(header, ['側', '上下'])
+  const soldAt = headerIndex(header, ['前売り', '売れた', '販売'])
   const start = labelAt >= 0 || blockAt >= 0 || seatAt >= 0 ? 1 : 0
   const out: ParsedSeatRef[] = []
   for (const row of rows.slice(start)) {
@@ -234,20 +250,101 @@ function parseSimpleRows(rows: string[][]): ParsedSeatRef[] {
     const block = blockAt >= 0 ? cellText(row[blockAt]) : ''
     const rowNo = rowAt >= 0 ? toInt(cellText(row[rowAt])) : null
     const seatNo = seatAt >= 0 ? toInt(cellText(row[seatAt])) : null
-    const gender = genderAt >= 0 ? genderFromText(cellText(row[genderAt])) : null
+    const split = splitAt >= 0 ? splitFromText(cellText(row[splitAt])) : ''
+    const side = sideAt >= 0 ? sideFromText(cellText(row[sideAt])) : null
     if (!label && !block && seatNo == null) continue
+    // 区分の数は売れた行だけでなく、一覧に並んでいる名前から決める。
+    if (split && !declared.includes(split)) declared.push(split)
+    if (soldAt >= 0 && !isSoldMark(cellText(row[soldAt]))) continue
     out.push({
       labelHint: label,
       block,
       row: rowNo,
       seatFrom: seatNo,
       seatTo: seatNo,
-      gender,
+      split,
+      side,
       secondFloor: normalizeText(label).includes('2階') || normalizeText(block).includes('2階'),
-      source: label || [block, rowNo ?? '', seatNo ?? ''].join(' '),
+      source: [side ?? '', label || [block, rowNo ?? '', seatNo ?? ''].join(' ')]
+        .filter((part) => part !== '')
+        .join(' '),
     })
   }
   return out
+}
+
+function sideFromText(text: string): '上' | '下' | null {
+  const normalized = normalizeText(text)
+  if (normalized === '上' || normalized === 'うえ') return '上'
+  if (normalized === '下' || normalized === 'した') return '下'
+  return null
+}
+
+function isSoldMark(text: string): boolean {
+  const normalized = normalizeText(text).toLowerCase()
+  return ['1', '済', '前売', '前売り', '○', '〇', 'yes', 'true', '売'].includes(normalized)
+}
+
+function csvEscape(value: string): string {
+  if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`
+  return value
+}
+
+function templateSeatName(seat: Seat): string {
+  if ((seat.category ?? '').includes('スペシャル') || seat.section === 'スペシャルシート') {
+    return `スペシャルシート${seat.label}`
+  }
+  return courtsidePublicName(seat.label)
+}
+
+function komazawaSide(seat: Seat): '上' | '下' {
+  return seat.y < 0.5 ? '上' : '下'
+}
+
+/** 入れ替え回数に合わせた区分名。 */
+export function templateSegmentNames(_eventSlug: string, count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `${index + 1}試合目`)
+}
+
+/** その会場に入れ替えできる席（コートサイド・エンド・スペシャル）があるか */
+export function hasSwappableSeats(seats: Seat[]): boolean {
+  return seats.some((seat) => isSeatSellable(seat) && isSwappableSeat(seat))
+}
+
+/** 売れた席の前売り欄に 1 を入れるための一覧。 */
+export function presoldTemplateCsv(
+  eventSlug: string,
+  seats: Seat[],
+  swapCount: number,
+): string {
+  const sellable = seats.filter((seat) => isSeatSellable(seat))
+  const order = groupBySeatCategory(sellable).map((row) => row.category)
+  const sorted = [...sellable].sort((a, b) => {
+    const ca = order.indexOf(seatCategoryLabel(a.category))
+    const cb = order.indexOf(seatCategoryLabel(b.category))
+    if (ca !== cb) return ca - cb
+    if (eventSlug === '2025-12-11' && a.label === b.label) return a.y - b.y
+    return templateSeatName(a).localeCompare(templateSeatName(b), 'ja', { numeric: true })
+  })
+  const names = templateSegmentNames(eventSlug, Math.max(0, swapCount))
+  const withMatch = names.length > 0 && hasSwappableSeats(sellable)
+  const withSide = eventSlug === '2025-12-11'
+  const header = [withMatch ? '試合' : '', withSide ? '側' : '', '席', '前売り']
+  const lines = [header.filter(Boolean).join(',')]
+  const push = (match: string, side: string, name: string) => {
+    const row = [withMatch ? match : null, withSide ? side : null, name, '']
+    lines.push(row.filter((cell) => cell != null).map(csvEscape).join(','))
+  }
+  for (const seat of sorted) {
+    const name = templateSeatName(seat)
+    const side = withSide ? komazawaSide(seat) : ''
+    if (withMatch && isSwappableSeat(seat)) {
+      for (const segment of names) push(segment, side, name)
+      continue
+    }
+    push(withMatch ? '終日' : '', side, name)
+  }
+  return `\uFEFF${lines.join('\n')}\n`
 }
 
 function looksLikeRakuten(rows: string[][]): boolean {
@@ -319,12 +416,23 @@ function candidateLabels(
   return [...labels]
 }
 
+function seatMatchNames(seat: Seat): string[] {
+  const names = new Set<string>([
+    normalizeText(seat.label),
+    normalizeText(courtsidePublicName(seat.label)),
+    normalizeText(templateSeatName(seat)),
+  ])
+  return [...names]
+}
+
 function findSeat(
   seats: Seat[],
   labels: string[],
+  side: '上' | '下' | null = null,
 ): { seat: Seat | null; ambiguous: boolean } {
   const wanted = new Set(labels.map(normalizeText).filter(Boolean))
-  const hits = seats.filter((seat) => wanted.has(normalizeText(seat.label)))
+  let hits = seats.filter((seat) => seatMatchNames(seat).some((name) => wanted.has(name)))
+  if (side) hits = hits.filter((seat) => komazawaSide(seat) === side)
   if (hits.length === 1) return { seat: hits[0], ambiguous: false }
   if (hits.length > 1) {
     const sellable = hits.filter((seat) => isSeatSellable(seat))
@@ -334,16 +442,15 @@ function findSeat(
   return { seat: null, ambiguous: false }
 }
 
-function allocationFor(
-  eventSlug: string,
+/** 区分欄が空の入れ替え席は、全区分で売れたものとして入れる。 */
+function allocationsFor(
   seat: Seat,
-  gender: AllocationContext | null,
-): AllocationContext | { error: string } {
-  if (!eventHasGenderSwap(eventSlug) || !isSwappableZone(seat.zone)) {
-    return initialAllocationsForSeat(eventSlug, seat.zone)[0] ?? 'all_day'
-  }
-  if (gender === 'men' || gender === 'women') return gender
-  return { error: '男女の区別がありません' }
+  segments: string[],
+  split: string,
+): AllocationContext[] {
+  if (!segments.length || !isSwappableSeat(seat)) return [ALL_DAY]
+  if (!split) return segments.map(segmentId)
+  return [segmentId(split)]
 }
 
 export async function readCsvFile(file: File): Promise<string> {
@@ -357,11 +464,16 @@ export function previewPresoldCsv(args: {
   states: Record<string, SeatState>
 }): PresoldImportPreview {
   const refs: ParsedSeatRef[] = []
+  const declared: string[] = []
   const detected = new Set<string>()
   for (const file of args.files) {
     for (const date of detectDates(`${file.name}\n${file.text}`)) detected.add(date)
     const rows = parseCsv(file.text)
-    refs.push(...(looksLikeRakuten(rows) ? parseRakutenRows(rows) : parseSimpleRows(rows)))
+    if (looksLikeRakuten(rows)) {
+      refs.push(...parseRakutenRows(rows))
+      continue
+    }
+    refs.push(...parseSimpleRows(rows, declared))
   }
 
   const detectedDates = [...detected]
@@ -381,10 +493,9 @@ export function previewPresoldCsv(args: {
     dateMismatch = `CSVに複数の日付があります（${detectedDates.join('、')}）。`
   }
 
-  const targets = new Map<string, PresoldTarget>()
+  // 区分を決めるには先に席を特定する必要があるので、照合と書き込みを2段に分ける。
+  const matched: { seat: Seat; ref: ParsedSeatRef }[] = []
   const unmatched: string[] = []
-  let alreadyPresold = 0
-  let blockedByDaySale = 0
   let skippedSecondFloor = 0
 
   for (const ref of refs) {
@@ -400,17 +511,18 @@ export function previewPresoldCsv(args: {
       const found = findSeat(
         args.seats,
         candidateLabels(args.eventSlug, ref, 0).concat(normalizeText(ref.labelHint)),
+        ref.side,
       )
       if (!found.seat) {
         unmatched.push(found.ambiguous ? `${ref.source}（同じ席名が複数）` : ref.source)
         continue
       }
-      applySeat(found.seat, ref)
+      matched.push({ seat: found.seat, ref })
       continue
     }
     const seatNos = expandRange(ref.seatFrom, ref.seatTo ?? ref.seatFrom)
     for (const seatNo of seatNos) {
-      const found = findSeat(args.seats, candidateLabels(args.eventSlug, ref, seatNo))
+      const found = findSeat(args.seats, candidateLabels(args.eventSlug, ref, seatNo), ref.side)
       if (!found.seat) {
         unmatched.push(
           found.ambiguous
@@ -419,35 +531,55 @@ export function previewPresoldCsv(args: {
         )
         continue
       }
-      applySeat(found.seat, ref)
+      matched.push({ seat: found.seat, ref })
     }
   }
 
-  function applySeat(seat: Seat, ref: ParsedSeatRef) {
+  const segments: string[] = []
+  const seenSegments = new Set<string>()
+  if (hasSwappableSeats(args.seats)) {
+    const names = declared.length ? declared : refs.map((ref) => ref.split)
+    for (const name of names) {
+      if (!name) continue
+      if (!isValidSegmentName(name)) {
+        unmatched.push(`区分名に使えない文字が入っています: ${name}`)
+        continue
+      }
+      const id = segmentId(name)
+      if (seenSegments.has(id)) continue
+      seenSegments.add(id)
+      segments.push(name.trim())
+    }
+  }
+
+  const targets = new Map<string, PresoldTarget>()
+  let alreadyPresold = 0
+  let blockedByDaySale = 0
+
+  for (const { seat, ref } of matched) {
     if (!isSeatSellable(seat)) {
       unmatched.push(`${ref.source}（販売対象外 ${seat.label}）`)
-      return
+      continue
     }
-    const allocation = allocationFor(args.eventSlug, seat, ref.gender)
-    if (typeof allocation !== 'string') {
-      unmatched.push(`${ref.source}（${allocation.error}）`)
-      return
+    for (const allocation of allocationsFor(seat, segments, ref.split)) {
+      const key = stateStorageKey(seat.id, allocation)
+      const current = args.states[key]
+      if (current?.status === 'presold') {
+        alreadyPresold++
+        continue
+      }
+      if (current?.status === 'daysold' || current?.status === 'hold') {
+        blockedByDaySale++
+        continue
+      }
+      targets.set(key, { key, seat, allocation })
     }
-    const key = stateStorageKey(seat.id, allocation)
-    const current = args.states[key]
-    if (current?.status === 'presold') {
-      alreadyPresold++
-      return
-    }
-    if (current?.status === 'daysold' || current?.status === 'hold') {
-      blockedByDaySale++
-      return
-    }
-    targets.set(key, { key, seat, allocation })
   }
 
   return {
     targets: [...targets.values()],
+    segments,
+    segmentsDefined: segments.length > 0,
     alreadyPresold,
     blockedByDaySale,
     skippedSecondFloor,

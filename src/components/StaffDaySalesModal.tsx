@@ -19,6 +19,7 @@ type Props = {
   activeSlug: string
   seats: Seat[]
   states: Record<string, SeatState>
+  segments: string[]
   dayRecords: DaySaleRecord[]
 }
 
@@ -88,11 +89,12 @@ export function StaffDaySalesModal({
   activeSlug,
   seats,
   states,
+  segments,
   dayRecords,
 }: Props) {
   const presoldSeats = useMemo(
-    () => presoldSeatsForEvent(seats, states, activeSlug),
-    [seats, states, activeSlug],
+    () => presoldSeatsForEvent(seats, states, segments),
+    [seats, states, segments],
   )
 
   const daySummary = useMemo(

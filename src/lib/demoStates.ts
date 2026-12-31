@@ -2,6 +2,32 @@ import type { AllocationContext, SeatState } from '../types'
 import { stateStorageKey } from './allocation'
 
 const DEMO_STORAGE_KEY = 'seat-map-demo-states'
+const DEMO_SEGMENTS_KEY = 'seat-map-demo-segments'
+
+export function loadDemoSegments(slug: string): string[] | null {
+  try {
+    const raw = localStorage.getItem(DEMO_SEGMENTS_KEY)
+    if (!raw) return null
+    const all = JSON.parse(raw) as Record<string, unknown>
+    const list = all[slug]
+    if (!Array.isArray(list)) return null
+    return list.filter((item): item is string => typeof item === 'string')
+  } catch {
+    return null
+  }
+}
+
+export function saveDemoSegments(slug: string, segments: string[]) {
+  let all: Record<string, unknown> = {}
+  try {
+    all = JSON.parse(localStorage.getItem(DEMO_SEGMENTS_KEY) ?? '{}') as Record<string, unknown>
+  } catch {
+    all = {}
+  }
+  all[slug] = segments
+  localStorage.setItem(DEMO_SEGMENTS_KEY, JSON.stringify(all))
+  window.dispatchEvent(new CustomEvent('seat-map-demo-segments'))
+}
 
 function normalizeDemoStates(
   raw: Record<string, SeatState>,

@@ -5,7 +5,7 @@ export type SeatStatus =
   | 'hold'
   | 'blocked'
 
-/** 1階は終日共通。最終2日のコートサイド/エンド/スペシャルは男子・女子で在庫分離 */
+/** 1階は終日共通。コートサイド/エンド/スペシャルは入れ替え区分ごとに在庫を分ける */
 export type SeatZone =
   | 'floor1'
   | 'floor2'
@@ -16,7 +16,11 @@ export type SeatZone =
 
 export type GenderView = 'men' | 'women'
 
-export type AllocationContext = 'all_day' | 'men' | 'women'
+/**
+ * 在庫を分ける単位。'all_day' は入れ替えなしの終日在庫。
+ * それ以外は前売りCSVの「試合」欄から作られる入れ替え区分のID。
+ */
+export type AllocationContext = string
 
 export interface VenueEvent {
   id: string
@@ -56,6 +60,6 @@ export interface SeatState {
 
 export interface SeatWithState extends Seat {
   state: SeatState
-  /** 現在の試合日・男女表示で有効な allocation */
+  /** 現在の入れ替え区分で有効な allocation */
   effectiveAllocation: AllocationContext
 }

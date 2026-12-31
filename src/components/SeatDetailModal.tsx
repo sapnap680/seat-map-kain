@@ -9,13 +9,13 @@ import {
   formatTicketPrice,
   ticketPriceYen,
 } from '../lib/ticketPricing'
-import type { GenderView, SeatStatus, SeatWithState } from '../types'
+import type { SeatStatus, SeatWithState } from '../types'
 import { ModalCloseButton } from './ModalCloseButton'
 
 type Props = {
   seat: SeatWithState | null
   eventSlug: string
-  genderView: GenderView
+  segments: string[]
   onClose: () => void
   isStaff: boolean
   onSave: (
@@ -34,7 +34,7 @@ type Props = {
 export function SeatDetailModal({
   seat,
   eventSlug,
-  genderView,
+  segments,
   onClose,
   isStaff,
   onSave,
@@ -85,12 +85,7 @@ export function SeatDetailModal({
               </p>
             )}
             <p className="text-sm text-violet-700">
-              {allocationDisplayLabel(
-                seat,
-                eventSlug,
-                genderView,
-                seat.effectiveAllocation,
-              )}
+              {allocationDisplayLabel(seat, segments, seat.effectiveAllocation)}
             </p>
             {price != null && (
               <p className="mt-2 text-xl font-bold tabular-nums text-slate-900">

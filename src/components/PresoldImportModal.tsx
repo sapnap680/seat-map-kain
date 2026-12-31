@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { downloadCsvBlob } from '../lib/daySaleLog'
 import { seatCategoryLabel } from '../lib/seatCategorySummary'
 import {
+  hasSwappableSeats,
+  presoldTemplateCsv,
   previewPresoldCsv,
   readCsvFile,
   type PresoldImportPreview,
@@ -15,6 +18,7 @@ type Props = {
   eventTitle: string
   seats: Seat[]
   states: Record<string, SeatState>
+  segments: string[]
   onImport: (preview: PresoldImportPreview) => Promise<void>
 }
 
@@ -25,16 +29,23 @@ export function PresoldImportModal({
   eventTitle,
   seats,
   states,
+  segments,
   onImport,
 }: Props) {
   const [files, setFiles] = useState<{ name: string; text: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [swapCount, setSwapCount] = useState(segments.length)
+  const canSwap = hasSwappableSeats(seats)
 
   const preview = useMemo(() => {
     if (!files.length) return null
     return previewPresoldCsv({ eventSlug, files, seats, states })
   }, [eventSlug, files, seats, states])
+
+  useEffect(() => {
+    if (open) setSwapCount(segments.length)
+  }, [open, segments.length])
 
   if (!open) return null
 
@@ -61,8 +72,48 @@ export function PresoldImportModal({
           />
         </div>
         <div className="space-y-4 overflow-auto p-5">
+          <div className="space-y-2 text-sm text-slate-700">
+            <p>この会場の席一覧をダウンロードし、売れた席の前売り欄に 1 を入れてください。</p>
+            {canSwap ? (
+              <label className="flex flex-wrap items-center gap-2">
+                コートサイド・エンド・スペシャルを入れ替える回数
+                <input
+                  type="number"
+                  min={0}
+                  max={12}
+                  value={swapCount}
+                  onChange={(event) =>
+                    setSwapCount(Math.max(0, Math.min(12, Number(event.target.value) || 0)))
+                  }
+                  className="w-16 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                />
+              </label>
+            ) : null}
+            {canSwap && swapCount > 0 ? (
+              <p>
+                入れ替え席は区分ごとに行が分かれます。試合欄の名前はそのまま画面の切替に出るので、
+                好きな名前に書き換えてかまいません。
+              </p>
+            ) : null}
+            {eventSlug === '2025-12-11' ? (
+              <p>同じ席名が上下にあるので、側の 上 か 下 を消さないでください。</p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsvBlob(
+                  presoldTemplateCsv(eventSlug, seats, canSwap ? swapCount : 0),
+                  `presold-${eventSlug}.csv`,
+                )
+              }
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              席一覧CSVをダウンロード
+            </button>
+          </div>
+
           <label className="block text-sm text-slate-700">
-            楽天の販売済座席明細、または席名のCSVを選んでください。
+            記入したCSVを選んでください。
             <input
               type="file"
               accept=".csv,text/csv"
@@ -90,6 +141,11 @@ export function PresoldImportModal({
           {preview && (
             <div className="space-y-3 text-sm text-slate-700">
               <p>読み込む席 {preview.targets.length} 席</p>
+              <p>
+                {preview.segments.length
+                  ? `入れ替え ${preview.segments.length} 回（${preview.segments.join('・')}）`
+                  : '入れ替えなし'}
+              </p>
               {preview.alreadyPresold > 0 && <p>すでに前売り {preview.alreadyPresold} 席</p>}
               {preview.blockedByDaySale > 0 && (
                 <p>当日券のためそのまま {preview.blockedByDaySale} 席</p>
@@ -131,7 +187,7 @@ export function PresoldImportModal({
             disabled={
               busy ||
               !preview ||
-              preview.targets.length === 0 ||
+              (preview.targets.length === 0 && !preview.segmentsDefined) ||
               Boolean(preview.dateMismatch)
             }
             onClick={() => {

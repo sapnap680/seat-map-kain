@@ -13,10 +13,10 @@ import { db } from './firebase'
 import type { SeatState, SeatStatus, SeatZone } from '../types'
 
 /**
- * 日付ごとに1ドキュメント。中身は売れた席だけ。
- * キーは `席ID::all_day` / `席ID::men` / `席ID::women`。
- * 12/12・12/13 のコートサイド・コートエンド・スペシャルは男女別。
- * 1階指定席は終日（all_day）ひとつ。
+ * 日付ごとに1ドキュメント。中身は売れた席と入れ替え区分。
+ * キーは `席ID::all_day` か `席ID::区分ID`。
+ * 区分は前売りCSVの「試合」欄から作られ、コートサイド・エンド・スペシャルだけに効く。
+ * 1階指定席は常に終日（all_day）ひとつ。
  */
 const COLLECTION = 'seatStatus'
 
@@ -33,8 +33,14 @@ type SoldWrite = Omit<SoldEntry, 'at'>
 
 type RawSold = Record<string, Record<string, unknown>>
 
-const cache = new Map<string, Record<string, SoldEntry>>()
-const listeners = new Map<string, Set<(sold: Record<string, SoldEntry>) => void>>()
+/** segments が null または [] なら入れ替えなし */
+export type SeatStatusSnapshot = {
+  sold: Record<string, SoldEntry>
+  segments: string[] | null
+}
+
+const cache = new Map<string, SeatStatusSnapshot>()
+const listeners = new Map<string, Set<(snapshot: SeatStatusSnapshot) => void>>()
 const errorHandlers = new Map<string, Set<(error: Error) => void>>()
 const unsubs = new Map<string, Unsubscribe>()
 
@@ -77,19 +83,27 @@ function parseSold(raw: unknown): Record<string, SoldEntry> {
   return out
 }
 
-function publish(slug: string, sold: Record<string, SoldEntry>) {
-  cache.set(slug, sold)
-  for (const listener of listeners.get(slug) ?? []) listener(sold)
+function parseSegments(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null
+  return raw
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function publish(slug: string, snapshot: SeatStatusSnapshot) {
+  cache.set(slug, snapshot)
+  for (const listener of listeners.get(slug) ?? []) listener(snapshot)
 }
 
 export function getCachedSold(slug: string): Record<string, SoldEntry> {
-  return cache.get(slug) ?? {}
+  return cache.get(slug)?.sold ?? {}
 }
 
 /** 同じ日付を複数箇所から購読してもリスナーは1本 */
 export function subscribeSeatStatus(
   slug: string,
-  onSold: (sold: Record<string, SoldEntry>) => void,
+  onSold: (snapshot: SeatStatusSnapshot) => void,
   onError?: (error: Error) => void,
 ): () => void {
   let set = listeners.get(slug)
@@ -98,7 +112,11 @@ export function subscribeSeatStatus(
     listeners.set(slug, set)
     const unsub = onSnapshot(
       statusDoc(slug),
-      (snap) => publish(slug, parseSold(snap.data()?.sold)),
+      (snap) =>
+        publish(slug, {
+          sold: parseSold(snap.data()?.sold),
+          segments: parseSegments(snap.data()?.segments),
+        }),
       (error) => {
         console.error(error)
         for (const handler of errorHandlers.get(slug) ?? []) handler(error)
@@ -192,7 +210,8 @@ export async function clearSold(
       return
     }
     if (scope === 'all') {
-      tx.update(ref, { sold: {} })
+      // 区分を消すと入れ替えなしの状態に戻る。
+      tx.update(ref, { sold: {}, segments: deleteField() })
       return
     }
     const raw = snap.data()?.sold
@@ -218,13 +237,17 @@ export type PresoldImportEntry = {
   zone: SeatZone
 }
 
-/** 前売りCSVの席をまとめて販売済にする。当日券・押さえはそのまま残す。 */
+/**
+ * 前売りCSVの席をまとめて販売済にする。当日券・押さえはそのまま残す。
+ * segments を渡すと、その会場の入れ替え区分も一緒に書き換える。
+ */
 export async function importPresoldEntries(
   slug: string,
   entries: PresoldImportEntry[],
+  segments?: string[],
 ): Promise<{ imported: number; skipped: number }> {
   if (!db) throw new Error('Firestore が未設定です')
-  if (entries.length === 0) return { imported: 0, skipped: 0 }
+  if (entries.length === 0 && !segments) return { imported: 0, skipped: 0 }
   for (const entry of entries) assertKey(entry.key)
   const ref = statusDoc(slug)
   return runTransaction(db, async (tx) => {
@@ -254,8 +277,9 @@ export async function importPresoldEntries(
       }
       imported++
     }
-    if (!snap.exists()) tx.set(ref, { sold })
-    else tx.update(ref, { sold })
+    const payload = segments ? { sold, segments } : { sold }
+    if (!snap.exists()) tx.set(ref, payload)
+    else tx.update(ref, payload)
     return { imported, skipped }
   })
 }

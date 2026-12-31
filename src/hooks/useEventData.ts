@@ -7,6 +7,7 @@ import {
 import { DEMO_EVENTS } from '../lib/demoData'
 import {
   clearDemoState,
+  loadDemoSegments,
   loadDemoStates,
   saveDemoState,
 } from '../lib/demoStates'
@@ -30,7 +31,7 @@ import {
   isSeatSellable,
 } from '../lib/seatStatus'
 import type {
-  GenderView,
+  AllocationContext,
   Seat,
   SeatState,
   SeatStatus,
@@ -66,10 +67,11 @@ export function useEvents() {
 export function useSeatMap(
   eventId: string | null,
   eventSlug: string | null,
-  genderView: GenderView,
+  activeSegment: AllocationContext | null,
 ) {
   const [seats, setSeats] = useState<Seat[]>([])
   const [states, setStates] = useState<Record<string, SeatState>>({})
+  const [storedSegments, setStoredSegments] = useState<string[] | null>(null)
   const [loading, setLoading] = useState(true)
 
   const loadCatalogSeats = useCallback(async (slug: string, eid: string) => {
@@ -80,9 +82,11 @@ export function useSeatMap(
     if (!eventId || !eventSlug) {
       setSeats([])
       setStates({})
+      setStoredSegments(null)
       setLoading(false)
       return
     }
+    setStoredSegments(null)
 
     let cancelled = false
     setLoading(true)
@@ -99,7 +103,11 @@ export function useSeatMap(
 
     if (!isFirebaseConfigured) {
       setStates(loadDemoStates())
+      setStoredSegments(loadDemoSegments(eventSlug))
       setLoading(false)
+
+      const onSegments = () => setStoredSegments(loadDemoSegments(eventSlug))
+      window.addEventListener('seat-map-demo-segments', onSegments)
 
       const onState = (e: globalThis.Event) => {
         const st = (e as CustomEvent<SeatState>).detail
@@ -130,15 +138,17 @@ export function useSeatMap(
         window.removeEventListener('seat-map-layout-changed', onLayout)
         window.removeEventListener('seat-map-demo-update', onState)
         window.removeEventListener('seat-map-demo-clear', onClear)
+        window.removeEventListener('seat-map-demo-segments', onSegments)
         window.removeEventListener('storage', onStorage)
       }
     }
 
     const unsub = subscribeSeatStatus(
       eventSlug,
-      (sold) => {
+      (snapshot) => {
         if (cancelled) return
-        setStates(soldToSeatStates(sold))
+        setStates(soldToSeatStates(snapshot.sold))
+        setStoredSegments(snapshot.segments)
         setLoading(false)
       },
       (error) => {
@@ -154,11 +164,11 @@ export function useSeatMap(
     }
   }, [eventId, eventSlug, loadCatalogSeats])
 
-  const slug = eventSlug ?? ''
+  const segments = useMemo(() => storedSegments ?? [], [storedSegments])
 
   const seatsWithState: SeatWithState[] = useMemo(() => {
     return seats.map((seat) => {
-      const effectiveAllocation = resolveAllocation(slug, seat.zone, genderView)
+      const effectiveAllocation = resolveAllocation(seat, segments, activeSegment)
       const key = stateStorageKey(seat.id, effectiveAllocation)
       const sellable = isSeatSellable(seat)
       const raw =
@@ -178,7 +188,7 @@ export function useSeatMap(
         state,
       }
     })
-  }, [seats, states, slug, genderView])
+  }, [seats, states, segments, activeSegment])
 
   const upsertSeatState = useCallback(
     async (
@@ -287,16 +297,14 @@ export function useSeatMap(
       const id = seat.id ?? crypto.randomUUID()
       const row: Seat = { ...seat, id, zone: seat.zone ?? 'floor1' } as Seat
       addManualSeat(row)
-      const slugForSeat =
-        DEMO_EVENTS.find((e) => e.id === row.event_id)?.slug ?? eventSlug ?? ''
-      for (const allocation of initialAllocationsForSeat(slugForSeat, row.zone)) {
+      for (const allocation of initialAllocationsForSeat(row, segments)) {
         saveDemoState(defaultSeatState(id, allocation))
       }
       setSeats((prev) => mergeLayoutOverrides([...prev, row]))
       if (!isFirebaseConfigured) setStates(loadDemoStates())
       return { error: null, seat: row }
     },
-    [eventSlug],
+    [segments],
   )
 
   const reloadSeats = useCallback(async () => {
@@ -308,6 +316,7 @@ export function useSeatMap(
     seats,
     seatsWithState,
     states,
+    segments,
     loading,
     upsertSeatState,
     clearSeatState,
